@@ -310,10 +310,13 @@ class AppTests(unittest.TestCase):
         QAPP.processEvents()
         self.assertIn("✔", dlg.rows["x2"][0].text())
         self.assertNotIn("✔", dlg.rows["x1"][0].text())
+        self.assertTrue(dlg.startup.isChecked())          # default on, but shown to the user first
+        dlg.startup.setChecked(False)
         dlg.accept()
         QAPP.processEvents()
         self.assertFalse(a.hook.listening)
         self.assertTrue(a.state.settings["welcome_done"])
+        self.assertFalse(a.state.settings["start_with_windows"])
 
     def test_edit_custom_keeps_id(self):
         a, st = self.app, self.app.state

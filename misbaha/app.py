@@ -121,7 +121,7 @@ class MisbahaApp(QObject):
         qapp.commitDataRequest.connect(lambda *a: self.state.save())
 
         self.restart_hook(notify_ok=False)
-        if self.state.settings.get("start_with_windows"):
+        if self.state.settings.get("start_with_windows") and self.state.settings.get("welcome_done"):
             set_startup(True)                    # keep the registry path right if the program moved
         if not self.state.settings.get("welcome_done"):
             if self.state.first_run:

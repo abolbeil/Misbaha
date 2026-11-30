@@ -834,6 +834,10 @@ class WelcomeDialog(QDialog):
         self.hint.setStyleSheet("color:#8A4B00")
         self.hint.hide()
         lay.addWidget(self.hint)
+        self.startup = QCheckBox(tr("التشغيل مع بدء Windows"))
+        self.startup.setChecked(bool(s.get("start_with_windows")))
+        self.startup.setEnabled(winapi.IS_WIN)
+        lay.addWidget(self.startup)
         lay.addStretch()
         row = QHBoxLayout()
         for txt, fn in ((tr("اختيار وردي…"), app.open_library), (tr("مساعدة ونصائح"), app.open_help)):
@@ -875,7 +879,13 @@ class WelcomeDialog(QDialog):
             self.app.hook.button_seen.disconnect(self._seen)
         except (RuntimeError, TypeError):
             pass
-        self.app.state.settings["welcome_done"] = True
+        st = self.app.state.settings
+        first = not st.get("welcome_done")
+        st["welcome_done"] = True
+        if first or st.get("start_with_windows") != self.startup.isChecked():
+            st["start_with_windows"] = self.startup.isChecked()
+            from misbaha.app import set_startup
+            set_startup(st["start_with_windows"])
         self.app.state.save()
         super().done(r)
 
@@ -890,7 +900,7 @@ class HelpDialog(QDialog):
         self.setLayoutDirection(ui_dir())
         self.resize(620, 600)
         lay = QVBoxLayout(self)
-        inc = s.get("hotkey_inc") or "<ctrl>+<alt>+<page_up>"
+        inc = s.get("hotkey_inc") or "<ctrl>+<alt>+<space>"
         nxt = s.get("hotkey_next") or "<ctrl>+<alt>+<page_down>"
         body = QLabel(tr(HELP_AR) % (hotkeys.pretty(inc), hotkeys.pretty(nxt), hotkeys.pretty(inc),
                                      hotkeys.pretty(nxt), hotkeys.ahk(inc), hotkeys.ahk(nxt)))

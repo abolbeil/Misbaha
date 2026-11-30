@@ -2,6 +2,17 @@
 
 All notable changes to this project are documented here. Versions follow [Semantic Versioning](https://semver.org/).
 
+## [1.0.1] — 2026-11-30
+
+### Changed — new defaults (existing users keep their own settings)
+- Theme: royal blue with a gold accent; opacity 100%; auto-dim when idle (to 50% after 10 s).
+- Count +1 shortcut: `Ctrl+Alt+Space` (next dhikr stays `Ctrl+Alt+PgDn`).
+- Quiet hours 23:00–06:00 on; a notification when each goal is reached.
+- Start with Windows on — offered as a pre-ticked box on the welcome card, never written silently.
+
+### Fixed
+- `crash.log` no longer records harmless Windows/Qt notices (such as code `0x8001010D`) as "fatal exceptions"; it now holds only the freeze detector's reports.
+
 ## [1.0.0] — 2026-11-26
 
 First public open-source release. It consolidates the private builds 1.0 – 1.6 into a reviewed, stable codebase.

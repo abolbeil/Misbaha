@@ -113,11 +113,14 @@ def install_error_handlers():
                                                                   args.exc_traceback)).rstrip()))
 
     threading.excepthook = thread_hook
-    # native crashes (access violations inside Qt/ctypes) are written here instead of vanishing
+    # crash.log receives thread stacks from the freeze detector. faulthandler.enable() is NOT used on
+    # Windows: its exception handler also fires on harmless, handled first-chance exceptions inside Qt/COM
+    # (e.g. 0x8001010D) and writes them as "Windows fatal exception" while the app keeps running.
     try:
         _rotate(CRASH_FILE)
         _crash_fh = open(CRASH_FILE, "a", encoding="utf-8")
-        faulthandler.enable(file=_crash_fh, all_threads=True)
+        if sys.platform != "win32" or os.environ.get("MISBAHA_FAULTHANDLER"):
+            faulthandler.enable(file=_crash_fh, all_threads=True)
     except Exception:
         _crash_fh = None
 

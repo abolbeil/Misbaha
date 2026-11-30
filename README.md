@@ -19,7 +19,7 @@ Count istighfar, tasbih and salawat with your **mouse side buttons** while you k
 
 ## Features
 
-- **Count from anywhere** — mouse side buttons X1 / X2, plus optional middle button and wheel tilt left/right, and global keyboard shortcuts (default `Ctrl+Alt+PgUp` = +1, `Ctrl+Alt+PgDn` = next dhikr).
+- **Count from anywhere** — mouse side buttons X1 / X2, plus optional middle button and wheel tilt left/right, and global keyboard shortcuts (default `Ctrl+Alt+Space` = +1, `Ctrl+Alt+PgDn` = next dhikr).
 - **Never in the way** — floating widget that never takes keyboard focus, optional click-through mode (hold <kbd>Ctrl</kbd> over it to interact), auto-dim when idle, hides over full-screen videos and slideshows.
 - **Adhkar library** — 23 authentic adhkar with their virtue and source, presets (after-prayer tasbih, istighfar, salawat, full daily wird) and your own custom adhkar.
 - **Your wird and goals** — order, goals, auto-advance, loop, daily reset.
@@ -58,7 +58,7 @@ pythonw Misbaha.pyw
 
 | Action | How |
 |---|---|
-| +1 | Mouse forward side button **X2** (default), or `Ctrl+Alt+PgUp` |
+| +1 | Mouse forward side button **X2** (default), or `Ctrl+Alt+Space` |
 | Next dhikr | Mouse back side button **X1** (default), or `Ctrl+Alt+PgDn` |
 | Menu | Right-click the widget or the tray icon |
 | Show the widget again | Click the tray icon (hiding is done from the menu) |
@@ -121,7 +121,7 @@ The bundled fonts (Aref Ruqaa, Amiri, Reem Kufi, Noto Naskh Arabic) are under th
 
 **مِسبحة** عدّاد أذكار عائم فوق كل النوافذ، تعدّ به **بزر الفأرة الجانبي** دون تحريك الفأرة أو ترك عملك — حتى داخل Revit وAutoCAD.
 
-- **+١**: الزر الجانبي الأمامي (X2) أو `Ctrl+Alt+PgUp` — **الذكر التالي**: الزر الجانبي الخلفي (X1) أو `Ctrl+Alt+PgDn`.
+- **+١**: الزر الجانبي الأمامي (X2) أو `Ctrl+Alt+Space` — **الذكر التالي**: الزر الجانبي الخلفي (X1) أو `Ctrl+Alt+PgDn`.
 - نقرة يمين على الودجت أو أيقونة شريط المهام = القائمة. اسحب لتحريكه. Ctrl + العجلة = الشفافية.
 - مكتبة أذكار بفضلها ومصدرها، وِرد وأهداف، إحصائيات، تذكير لطيف مع أوقات هدوء، ١٠ ألوان ولون مخصص، واجهة عربية أو إنجليزية.
 - بلا حساب ولا تتبّع. الاتصال الوحيد: التحقق مرة يوميًا من وجود إصدار جديد على GitHub (يمكن إيقافه)، دون تنزيل أو تثبيت تلقائي. البيانات في `%APPDATA%\Misbaha\state.json`.

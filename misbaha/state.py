@@ -29,7 +29,7 @@ DEFAULT_SETTINGS = dict(
     suppress_side=True,              # bound buttons don't reach other apps (no browser "Back")
     # keyboard (RegisterHotKey; virtual keys work with any keyboard layout)
     hotkeys_enabled=True,
-    hotkey_inc="<ctrl>+<alt>+<page_up>",
+    hotkey_inc="<ctrl>+<alt>+<space>",
     hotkey_next="<ctrl>+<alt>+<page_down>",
     hotkey_undo="",
     # counting
@@ -41,19 +41,19 @@ DEFAULT_SETTINGS = dict(
     # reminders
     remind_enabled=True,
     remind_minutes=30,
-    quiet_enabled=False,
+    quiet_enabled=True,
     quiet_from="23:00",
     quiet_to="06:00",
-    notify_goal=False,               # the widget's gold flash already marks each goal
+    notify_goal=True,
     # appearance
     font_family="Aref Ruqaa",
-    theme="emerald",
+    theme="custom",                  # royal blue with a warm gold accent
     custom_bg="#0B3D91",
     custom_accent="#FFD166",
     arabic_digits=False,
     ui_lang="en",
-    opacity=92,
-    dim_idle=False,
+    opacity=100,
+    dim_idle=True,
     idle_opacity=50,
     idle_seconds=10,
     scale=100,
@@ -61,7 +61,7 @@ DEFAULT_SETTINGS = dict(
     click_through=False,
     hide_fullscreen=True,
     # system
-    start_with_windows=False,
+    start_with_windows=True,         # applied only after the welcome card, where it can be unticked
     update_check=True,               # notify-only GitHub release check, at most once a day
     update_last_check=0,             # epoch seconds
     update_seen="",                  # newest version already announced (announce each version once)
