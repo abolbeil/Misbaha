@@ -5,7 +5,8 @@ All notable changes to this project are documented here. Versions follow [Semant
 ## [1.0.2] — 2026-11-30
 
 ### Changed
-- Default wird for new users is now a full 15-dhikr daily wird: salawat 100, istighfar (several forms), tahmid, tasbih, tahlil, after-prayer tasbih 33/33/34, hawqala, hasbiyallah, sayyid al-istighfar and more. Existing users keep their own wird.
+- Default wird for new users is now a full 15-dhikr daily wird: salawat 100, istighfar (several forms), tahmid, tasbih, tahlil, after-prayer tasbih 33/33/34, hawqala, hasbiyallah, sayyid al-istighfar and more. Existing users keep their own wird. The *Full daily wird* preset in the library loads the same 15 adhkar.
+- README screenshots refreshed in the default royal blue theme.
 
 ## [1.0.1] — 2026-11-30
 

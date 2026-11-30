@@ -4,7 +4,11 @@
 Count istighfar, tasbih and salawat with your **mouse side buttons** while you keep working — in Revit, AutoCAD, a browser or any other program — without moving the mouse or switching windows.
 
 <p align="center">
-  <img src="docs/screenshots/widget-themes.png" alt="The Misbaha widget in four colour themes" width="560">
+  <img src="docs/screenshots/widget.png" alt="The Misbaha widget in its default royal blue theme" width="420">
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/widget-themes.png" alt="The widget in four colour themes" width="560">
 </p>
 
 <p align="center">
