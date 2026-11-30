@@ -17,6 +17,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from PySide6.QtWidgets import QApplication  # noqa: E402
 
 from misbaha import hotkeys  # noqa: E402
+from misbaha.data import DEFAULT_WIRD  # noqa: E402
 from misbaha.state import DEFAULT_SETTINGS, State  # noqa: E402
 
 QAPP = QApplication.instance() or QApplication([])
@@ -58,12 +59,12 @@ class StateTests(unittest.TestCase):
     def test_defaults(self):
         st = state_at(self.path)
         self.assertTrue(st.first_run)
-        self.assertEqual(len(st.wird), 4)
+        self.assertEqual(len(st.wird), len(DEFAULT_WIRD))
         self.assertEqual(st.settings, DEFAULT_SETTINGS)
 
     def test_corrupt_file_is_quarantined(self):
         st = state_at(self.path, "{not json")
-        self.assertEqual(len(st.wird), 4)
+        self.assertEqual(len(st.wird), len(DEFAULT_WIRD))
         self.assertTrue(any(f.startswith("state.json.broken") for f in os.listdir(self.dir)))
 
     def test_backup_used_when_main_is_corrupt(self):
@@ -116,7 +117,7 @@ class StateTests(unittest.TestCase):
             f.write("x" * (21 * 1024 * 1024))
             f.write('"}')
         st = state_at(self.path)
-        self.assertEqual(len(st.wird), 4)                 # defaults, not the huge file
+        self.assertEqual(len(st.wird), len(DEFAULT_WIRD))                 # defaults, not the huge file
 
     def test_stale_temp_files_are_cleaned(self):
         tmp = self.path + ".1234.tmp"

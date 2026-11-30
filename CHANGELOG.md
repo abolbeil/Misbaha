@@ -2,6 +2,11 @@
 
 All notable changes to this project are documented here. Versions follow [Semantic Versioning](https://semver.org/).
 
+## [1.0.2] — 2026-11-30
+
+### Changed
+- Default wird for new users is now a full 15-dhikr daily wird: salawat 100, istighfar (several forms), tahmid, tasbih, tahlil, after-prayer tasbih 33/33/34, hawqala, hasbiyallah, sayyid al-istighfar and more. Existing users keep their own wird.
+
 ## [1.0.1] — 2026-11-30
 
 ### Changed — new defaults (existing users keep their own settings)
