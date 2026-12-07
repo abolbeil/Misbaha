@@ -20,6 +20,7 @@ WELCOME_AR = ("المِسبحة جاهزة — اضغط زر الفأرة الج
 ADMIN_HINT_AR = ("البرنامج الذي تعمل عليه الآن يعمل كمسؤول، لذلك لا تصل إليه ضغطات أزرار الفأرة. "
                  "اختر «إعادة التشغيل كمسؤول» من القائمة، أو استخدم اختصارات لوحة المفاتيح.")
 ELEVATE_AR = ("ستُغلق المِسبحة وتُفتح كمسؤول (سيطلب Windows التأكيد).\n"
+              "إذا أدخلت حساب مسؤول آخر، فسيستخدم إعداداته وعدّاداته الخاصة.\n"
               "اختصارات لوحة المفاتيح تعمل دون ذلك.\n"
               "للاستخدام الدائم كمسؤول يُفضَّل تثبيت المِسبحة في مجلد Program Files.\n\nمتابعة؟")
 WELCOME_CARD_AR = ("<b>أهلًا بك في المِسبحة</b><br>اضغط أزرار الفأرة الجانبية الآن — ستظهر علامة ✔ "
@@ -183,6 +184,8 @@ EN = {
     ADMIN_HINT_AR: "The program you are working in runs as administrator, so mouse-button presses can't reach "
                    "Misbaha there. Choose “Restart as administrator” from the menu, or use the keyboard shortcuts.",
     ELEVATE_AR: "Misbaha will close and reopen as administrator (Windows will ask you to confirm).\n"
+                "If you sign in with a different administrator account, it uses that account's own settings "
+                "and counts.\n"
                 "Keyboard shortcuts already work without this.\n"
                 "For regular use as administrator, install Misbaha in the Program Files folder.\n\nContinue?",
     "تراجع عن التصفير": "Undo reset",

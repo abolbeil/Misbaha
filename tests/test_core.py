@@ -224,6 +224,55 @@ class UpdateTests(unittest.TestCase):
         self.assertEqual(done, [True, False])           # oversized answer rejected
 
 
+class AccountIsolationTests(unittest.TestCase):
+    """1.0.3: never tie Misbaha to another Windows user's profile."""
+
+    def setUp(self):
+        from misbaha import app as _app  # import with the real platform before pretending to be Windows
+        self.assertTrue(_app)
+        self._plat, self._prof = sys.platform, os.environ.get("USERPROFILE")
+        sys.platform = "win32"
+        os.environ["USERPROFILE"] = "/Users/admin"
+
+    def tearDown(self):
+        sys.platform = self._plat
+        if self._prof is None:
+            os.environ.pop("USERPROFILE", None)
+        else:
+            os.environ["USERPROFILE"] = self._prof
+
+    def test_other_users_profile(self):
+        from misbaha.paths import other_users_profile as other
+        self.assertTrue(other("/Users/GFB-INTERN-01/Downloads/Misbaha/Misbaha.exe"))
+        self.assertTrue(other("/Users/GFB-INTERN-01/AppData/Roaming/Misbaha"))
+        self.assertFalse(other("/Users/admin/Downloads/Misbaha.exe"))
+        self.assertFalse(other("/Users/admin"))
+        self.assertFalse(other("/Program Files/Misbaha/Misbaha.exe"))      # shared locations are fine
+        self.assertTrue(other("/Users/adminX/Misbaha.exe"))                # "admin" is not "adminX"
+
+    def test_run_value_target(self):
+        from misbaha.app import run_value_target as t
+        self.assertEqual(t('"C:/Users/x/Misbaha.exe"'), "C:/Users/x/Misbaha.exe")
+        self.assertEqual(t('"C:/Py/pythonw.exe" "C:/x/Misbaha.pyw"'), "C:/Py/pythonw.exe")
+        self.assertEqual(t("C:/tools/Misbaha.exe --x"), "C:/tools/Misbaha.exe")
+
+    def test_elevated_copy_never_writes_startup(self):
+        from misbaha import app, winapi
+        orig = winapi.self_elevated
+        try:
+            winapi.self_elevated = lambda: True
+            self.assertFalse(app.startup_allowed())
+            winapi.self_elevated = lambda: False
+            self.assertTrue(app.startup_allowed())
+        finally:
+            winapi.self_elevated = orig
+
+    def test_no_data_dir_link(self):
+        import inspect
+        from misbaha import app
+        self.assertNotIn("--data-dir", inspect.getsource(app.MisbahaApp.restart_as_admin))
+
+
 class AppTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):

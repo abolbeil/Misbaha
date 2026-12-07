@@ -27,11 +27,22 @@ def app_dir():
     return os.path.dirname(PACKAGE_DIR)
 
 
+def other_users_profile(path):
+    """True when `path` is inside a DIFFERENT Windows user's profile (C:\\Users\\<someone else>\\...).
+
+    Misbaha must never keep files open or start programs from another account's profile:
+    Windows then can't delete that account cleanly (bug fixed in 1.0.3)."""
+    if sys.platform != "win32" or not path:
+        return False
+    me = os.path.normcase(os.path.abspath(os.environ.get("USERPROFILE", os.path.expanduser("~"))))
+    users = os.path.dirname(me)                           # usually C:\Users
+    p = os.path.normcase(os.path.abspath(path))
+    if not p.startswith(users + os.sep):
+        return False                                      # Program Files, D:\Tools, ... are shared: fine
+    return not (p == me or p.startswith(me + os.sep))
+
+
 def _pick_data_dir():
-    # 0) --data-dir=<folder> (used when restarting as administrator, which may be another account)
-    for arg in sys.argv[1:]:
-        if arg.startswith("--data-dir="):
-            return arg.split("=", 1)[1]
     # 1) explicit override (tests, power users)
     env = os.environ.get("MISBAHA_DATA_DIR")
     if env:
@@ -88,7 +99,7 @@ class _LogStream:
         return False
 
 
-_crash_fh = None
+_crash_fh = None        # only kept open on non-Windows (faulthandler needs a live file)
 
 
 def install_error_handlers():
@@ -118,8 +129,8 @@ def install_error_handlers():
     # (e.g. 0x8001010D) and writes them as "Windows fatal exception" while the app keeps running.
     try:
         _rotate(CRASH_FILE)
-        _crash_fh = open(CRASH_FILE, "a", encoding="utf-8")
         if sys.platform != "win32" or os.environ.get("MISBAHA_FAULTHANDLER"):
+            _crash_fh = open(CRASH_FILE, "a", encoding="utf-8")
             faulthandler.enable(file=_crash_fh, all_threads=True)
     except Exception:
         _crash_fh = None
@@ -127,12 +138,10 @@ def install_error_handlers():
 
 def dump_all_threads(reason):
     """Write the stack of every thread to crash.log (used by the freeze detector)."""
-    if _crash_fh is None:
-        return
     try:
-        _crash_fh.write("\n[%s] %s\n" % (datetime.datetime.now().isoformat(timespec="seconds"), reason))
-        _crash_fh.flush()
-        faulthandler.dump_traceback(file=_crash_fh, all_threads=True)
-        _crash_fh.flush()
+        with open(CRASH_FILE, "a", encoding="utf-8") as f:      # opened only for the dump, then closed
+            f.write("\n[%s] %s\n" % (datetime.datetime.now().isoformat(timespec="seconds"), reason))
+            f.flush()
+            faulthandler.dump_traceback(file=f, all_threads=True)
     except Exception:
         pass

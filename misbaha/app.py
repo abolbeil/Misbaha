@@ -18,7 +18,7 @@ from misbaha.data import OPACITY_STEPS, REMINDERS, THEMES
 from misbaha.dialogs import AboutDialog, HelpDialog, LibraryDialog, SettingsDialog, StatsDialog, WelcomeDialog
 from misbaha.i18n import ADMIN_HINT_AR, APP_TITLE, ELEVATE_AR, fmt, tr, ui_dir
 from misbaha.input_hook import InputHook
-from misbaha.paths import DATA_DIR, app_dir, dump_all_threads, install_error_handlers, log
+from misbaha.paths import DATA_DIR, app_dir, dump_all_threads, install_error_handlers, log, other_users_profile
 from misbaha.state import State
 from misbaha.ui import get_theme, load_fonts, make_icon, ui_font
 from misbaha.update import UpdateChecker
@@ -121,6 +121,7 @@ class MisbahaApp(QObject):
         qapp.commitDataRequest.connect(lambda *a: self.state.save())
 
         self.restart_hook(notify_ok=False)
+        repair_startup()                         # drop entries pointing at deleted / other users' folders
         if self.state.settings.get("start_with_windows") and self.state.settings.get("welcome_done"):
             set_startup(True)                    # keep the registry path right if the program moved
         if not self.state.settings.get("welcome_done"):
@@ -508,8 +509,9 @@ class MisbahaApp(QObject):
         box.setLayoutDirection(ui_dir())
         if box.exec() != QMessageBox.Yes:
             return
-        # same data folder even if the administrator is a different Windows account
-        extra = '--wait-for-lock "--data-dir=%s"' % DATA_DIR
+        # The elevated copy uses its own account's data folder. Never link it to this account's
+        # profile: if the administrator is another Windows user, that would tie the two accounts.
+        extra = "--wait-for-lock"
         if getattr(sys, "frozen", False):
             exe, params = sys.executable, extra
         else:
@@ -678,8 +680,48 @@ def startup_command():
     return '"%s" "%s"' % (pyw if os.path.exists(pyw) else exe, launcher_script())
 
 
+def startup_allowed():
+    """Start-with-Windows is written only by a normal (non-elevated) Misbaha whose program files are not
+    inside another Windows user's profile. An elevated copy may be running as a different account."""
+    if winapi.self_elevated():
+        return False
+    exe = sys.executable if getattr(sys, "frozen", False) else launcher_script()
+    return not other_users_profile(exe)
+
+
+def run_value_target(cmd):
+    """The program path inside a Run command line ('"C:\\x\\Misbaha.exe" args' -> C:\\x\\Misbaha.exe)."""
+    cmd = (cmd or "").strip()
+    if cmd.startswith('"'):
+        return cmd[1:].split('"', 1)[0]
+    return cmd.split(" ", 1)[0]
+
+
+def repair_startup():
+    """Remove a start-with-Windows entry left pointing at a missing program or at another user's profile
+    (e.g. after that Windows account was deleted). Safe to call at every start."""
+    if not winapi.IS_WIN:
+        return
+    try:
+        import winreg
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, r"Software\Microsoft\Windows\CurrentVersion\Run", 0,
+                            winreg.KEY_SET_VALUE | winreg.KEY_QUERY_VALUE) as key:
+            try:
+                target = run_value_target(winreg.QueryValueEx(key, APP_NAME)[0])
+            except FileNotFoundError:
+                return
+            if not os.path.exists(target) or other_users_profile(target):
+                winreg.DeleteValue(key, APP_NAME)
+                log("removed stale start-with-Windows entry: %s" % target)
+    except Exception as e:
+        log("startup repair failed: %s" % e)
+
+
 def set_startup(enable):
     if not winapi.IS_WIN:
+        return
+    if enable and not startup_allowed():
+        log("start with Windows skipped (elevated, or program inside another user's profile)")
         return
     try:
         import winreg

@@ -2,6 +2,19 @@
 
 All notable changes to this project are documented here. Versions follow [Semantic Versioning](https://semver.org/).
 
+## [1.0.3] — 2026-12-07
+
+### Fixed
+- **Deleted Windows accounts stayed tied to Misbaha.** After *Restart as administrator* with a different admin
+  account, the elevated copy kept using the first account's data folder and could register a start-with-Windows
+  entry in the admin's account pointing into the first account's Downloads. When that account was deleted,
+  the admin kept a startup entry for it and Windows could not fully remove the profile while Misbaha used it.
+  Now:
+  - the elevated copy always uses its own account's data (no `--data-dir` link between accounts);
+  - start-with-Windows is never written by an elevated copy, nor for a program inside another user's profile;
+  - at every start, a start-with-Windows entry pointing at a missing program or another user's profile is removed;
+  - `crash.log` is only opened while a freeze report is written, so no file stays locked.
+
 ## [1.0.2] — 2026-11-30
 
 ### Changed
