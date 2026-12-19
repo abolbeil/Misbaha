@@ -480,8 +480,26 @@ class AppTests(unittest.TestCase):
         w.mouseReleaseEvent(ev(QEvent.MouseButtonRelease, c + QPointF(40, 30), Qt.LeftButton, Qt.NoButton))
         self.assertEqual(w.pos(), start + QPoint(40, 30))      # a real drag moves it exactly
         self.assertEqual(self.app.state.pos, [w.x(), w.y()])
+        # Windows lost the button-up (can happen while crossing screens): the next move without the
+        # button ends the drag instead of following the mouse, and the spot is saved
+        w.mousePressEvent(ev(QEvent.MouseButtonPress, c))
+        w.mouseMoveEvent(ev(QEvent.MouseMove, c + QPointF(20, 0), Qt.NoButton))
+        moved_to = w.pos()
+        w.mouseMoveEvent(ev(QEvent.MouseMove, c + QPointF(90, 0), Qt.NoButton, Qt.NoButton))
+        self.assertIsNone(w._drag)
+        self.assertEqual(w.pos(), moved_to)
+        self.assertEqual(self.app.state.pos, [w.x(), w.y()])
         self.app.state.pos, self.app.state.pos_px = None, None
         w.place()
+
+    def test_screen_change_refits_and_logs(self):
+        w = self.app.widget
+        w.show()
+        w.reposition()                                         # no crash; size matches the settings
+        self.assertEqual(w.size(), w.base_size())
+        self.app._screens_logged = None
+        self.app._log_screens()
+        self.assertIn(" at ", self.app._screens_logged)
 
     def test_next_prev_wrap(self):
         a, st = self.app, self.app.state

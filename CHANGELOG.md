@@ -18,8 +18,15 @@ All notable changes to this project are documented here. Versions follow [Semant
   the widget waited on the main screen - and closing Misbaha then saved that fallback spot as its position.
   It now returns to its spot as soon as that screen appears, and the position is only saved when you drag it.
 
+- **Two monitors: drawn in one place, clicked in another.** When a second screen woke up after Misbaha started, or
+  a screen's scaling changed, the widget's window could keep the old scaling. After any screen change Misbaha now
+  re-fits the widget, and gives it a fresh window if its size no longer matches the screen's scaling.
+- **A lost button-up could leave the widget "mid-drag"** (it then stopped dimming and returning to its spot).
+  Misbaha now asks Windows whether the button is really still held, and ends the drag if not.
+
 ### Added
-- Short hangs (3.5 s or more) are noted in `error.log`, to make any remaining stall easy to diagnose.
+- `error.log` notes the screens (size, position, scaling) at start and after every change, and short hangs
+  (3.5 s or more), to make any remaining problem easy to diagnose.
 
 ## [1.0.3] — 2026-12-07
 

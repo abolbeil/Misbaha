@@ -22,7 +22,7 @@ from misbaha.paths import DATA_DIR, app_dir, dump_all_threads, install_error_han
 from misbaha.state import State
 from misbaha.ui import get_theme, load_fonts, make_icon, ui_font
 from misbaha.update import UpdateChecker
-from misbaha.widget import CounterWidget
+from misbaha.widget import CounterWidget, left_held
 
 WATCH_MS = 2000            # hook health / overlay check interval
 AWAY_SECONDS = 300         # no reminders when the user has been away this long
@@ -121,7 +121,9 @@ class MisbahaApp(QObject):
         self.watch.start(WATCH_MS)
 
         for sc in qapp.screens():
-            sc.availableGeometryChanged.connect(self._screens_changed)
+            self._watch_screen(sc)
+        self._screens_logged = None
+        QTimer.singleShot(3000, self._log_screens)
         qapp.screenAdded.connect(self._screen_added)
         qapp.screenRemoved.connect(self._screens_changed)
         qapp.aboutToQuit.connect(self._on_quit)
@@ -184,6 +186,9 @@ class MisbahaApp(QObject):
             self._last_cursor = QCursor.pos()
             return
 
+        if self.widget._drag is not None and not left_held():
+            self.widget.end_drag()                    # the button-up was lost (e.g. while crossing screens)
+
         dialogs_open = any(d.isVisible() for d in self._dialogs.values())
         if not dialogs_open and not QApplication.activePopupWidget():
             self.widget.ensure_overlay()
@@ -242,12 +247,33 @@ class MisbahaApp(QObject):
                 self.widget.show()
 
     # ------------------------------------------------------------------ screens
-    def _screen_added(self, sc):
+    def _watch_screen(self, sc):
         sc.availableGeometryChanged.connect(self._screens_changed)
+        sc.geometryChanged.connect(self._screens_changed)
+        sc.logicalDotsPerInchChanged.connect(self._screens_changed)     # Windows scaling changed
+
+    def _screen_added(self, sc):
+        self._watch_screen(sc)
         self._screens_changed()
 
     def _screens_changed(self, *a):
         QTimer.singleShot(800, self.widget.reposition)
+        QTimer.singleShot(900, self._log_screens)
+
+    def _log_screens(self):
+        """Note the monitors (position, size, scaling) at start and after each change, for diagnosis."""
+        try:
+            desc = "; ".join("%s %dx%d at %d,%d x%.2f%s" % (
+                sc.name() or "?", sc.geometry().width(), sc.geometry().height(), sc.geometry().x(),
+                sc.geometry().y(), sc.devicePixelRatio(), " (main)" if sc is QApplication.primaryScreen() else "")
+                for sc in QApplication.screens())
+        except Exception as e:
+            desc = "unknown (%s)" % e
+        if desc != self._screens_logged:
+            self._screens_logged = desc
+            w = self.widget
+            log("screens: %s | widget at %d,%d%s" % (desc, w.x(), w.y(),
+                                                       " px %s" % (self.state.pos_px,) if self.state.pos_px else ""))
 
     # ------------------------------------------------------------------ menu (one persistent menu: tray + widget)
     def _build_menu(self):

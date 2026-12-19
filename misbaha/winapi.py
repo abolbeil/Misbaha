@@ -84,6 +84,7 @@ if IS_WIN:
     MonitorFromWindow = _sig(user32.MonitorFromWindow, wintypes.HMONITOR, wintypes.HWND, wintypes.DWORD)
     MonitorFromPoint = _sig(user32.MonitorFromPoint, wintypes.HMONITOR, wintypes.POINT, wintypes.DWORD)
     GetCursorPos = _sig(user32.GetCursorPos, wintypes.BOOL, ctypes.POINTER(wintypes.POINT))
+    GetSystemMetrics = _sig(user32.GetSystemMetrics, ctypes.c_int, ctypes.c_int)
     GetMonitorInfoW = _sig(user32.GetMonitorInfoW, wintypes.BOOL, wintypes.HMONITOR,
                            ctypes.POINTER(MONITORINFO))
     GetClassNameW = _sig(user32.GetClassNameW, ctypes.c_int, wintypes.HWND, wintypes.LPWSTR, ctypes.c_int)
@@ -167,6 +168,19 @@ def cursor_pos():
     except Exception as e:
         _fail("GetCursorPos", e)
     return None
+
+
+def primary_button_down():
+    """Whether the (logical) left mouse button is physically held right now, asked from Windows itself,
+    or None when unknown. Honours swapped buttons."""
+    if not IS_WIN:
+        return None
+    try:
+        vk = 0x02 if GetSystemMetrics(23) else 0x01          # SM_SWAPBUTTON -> VK_RBUTTON, else VK_LBUTTON
+        return bool(GetAsyncKeyState(vk) & 0x8000)
+    except Exception as e:
+        _fail("GetAsyncKeyState", e)
+        return None
 
 
 def window_rect(hwnd):

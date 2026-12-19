@@ -10,10 +10,18 @@ from PySide6.QtWidgets import QApplication, QWidget
 from misbaha import winapi
 from misbaha.data import CAT_NAME
 from misbaha.i18n import APP_TITLE, fmt, is_rtl, num_dir, tr, ui_dir
+from misbaha.paths import log
 from misbaha.ui import get_theme, ui_font
 
 FRAME_MS = 33            # animation frame (~30 fps) - only runs while something is changing
 DRAG_START = 8           # px the mouse must travel with the button down before a click becomes a drag
+
+
+def left_held():
+    """Is the left button really held? Asks Windows directly: Qt's own idea comes from the same messages
+    that can get lost (e.g. while a window moves between two screens)."""
+    down = winapi.primary_button_down()
+    return bool(QApplication.mouseButtons() & Qt.LeftButton) if down is None else down
 
 
 class CounterWidget(QWidget):
@@ -124,11 +132,54 @@ class CounterWidget(QWidget):
             self.move(p)
 
     def reposition(self):
-        """Called when monitors change (also when a second screen comes up late after Windows starts):
-        go back to the saved spot as soon as its screen is there, or come back on screen."""
+        """Called when monitors change (also when a second screen comes up late after Windows starts, or a
+        screen's scaling changes): fit the window to its screen again, then go back to the saved spot as soon
+        as its screen is there, or come back on screen."""
         if self._drag is not None:
-            return
+            if left_held():
+                return
+            self.end_drag()                      # the button is up but the release never arrived
+        self.setFixedSize(self.base_size())
+        self._renew_if_stale()
         self.place()
+
+    def _renew_if_stale(self):
+        """If the native window kept an old monitor's scaling (its real size no longer matches the size Qt draws
+        at), it is drawn in one place while clicks land slightly elsewhere: give it a fresh native window."""
+        if not winapi.IS_WIN or not self.isVisible():
+            return
+        r, sc = winapi.window_rect(int(self.winId())), self.screen()
+        if not r or not sc:
+            return
+        dpr = sc.devicePixelRatio()
+        w, h = r[2] - r[0], r[3] - r[1]
+        if abs(w - self.width() * dpr) <= 2 and abs(h - self.height() * dpr) <= 2:
+            return
+        log("widget window kept an old scaling (%dx%d px, expected %.0fx%.0f at %.2fx) - renewed"
+            % (w, h, self.width() * dpr, self.height() * dpr, dpr))
+        try:
+            self.hide()
+            self.destroy(True, True)             # the next show() creates a new native window for this screen
+            self.show()
+            self.apply_settings()                # overlay styles, click-through and position on the new window
+            self.ensure_overlay(raise_now=True)
+        except Exception as e:
+            log("renewing the widget window failed: %s" % e)
+            self.show()
+
+    def end_drag(self):
+        """Finish a drag (or a press) - also when Windows lost the button-up, e.g. while crossing screens."""
+        if self._drag is None:
+            return
+        if self._moved:
+            if not self._on_screen(self.pos()):
+                self.move(self._valid_pos(None))
+            self.remember_pos()
+            self.app.schedule_save()
+        self._drag = None
+        self._press = self._press_px = None
+        self._moved = False
+        self.last_active = time.monotonic()
 
     def remember_pos(self):
         self.state.pos = [self.x(), self.y()]
@@ -426,7 +477,9 @@ class CounterWidget(QWidget):
         e.accept()
 
     def mouseMoveEvent(self, e):
-        if self._drag is not None and e.buttons() & Qt.LeftButton:
+        if self._drag is not None and not (e.buttons() & Qt.LeftButton):
+            self.end_drag()                      # the button-up was lost: never keep following the mouse
+        elif self._drag is not None and e.buttons() & Qt.LeftButton:
             g = e.globalPosition().toPoint()
             # a click is a click: only a clear movement from where the button went down starts a drag
             if not self._moved and (g - self._press).manhattanLength() >= DRAG_START:
@@ -442,16 +495,9 @@ class CounterWidget(QWidget):
 
     def mouseReleaseEvent(self, e):
         if e.button() == Qt.LeftButton and self._drag is not None:
-            if self._moved:
-                if not self._on_screen(self.pos()):
-                    self.move(self._valid_pos(None))
-                self.remember_pos()
-                self.app.schedule_save()
-            elif self.state.settings.get("click_action") == "single":
+            if not self._moved and self.state.settings.get("click_action") == "single":
                 self.app.do_action("inc")
-            self._drag = None
-            self._press = self._press_px = None
-            self.last_active = time.monotonic()
+            self.end_drag()
         e.accept()
 
     def mouseDoubleClickEvent(self, e):
