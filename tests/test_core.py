@@ -14,6 +14,7 @@ os.environ["MISBAHA_DATA_DIR"] = _TMP
 os.environ["MISBAHA_NO_INPUT"] = "1"         # never install a real global mouse hook in tests
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
+from PySide6.QtCore import QPoint, Qt  # noqa: E402
 from PySide6.QtWidgets import QApplication  # noqa: E402
 
 from misbaha import hotkeys  # noqa: E402
@@ -267,10 +268,58 @@ class AccountIsolationTests(unittest.TestCase):
         finally:
             winapi.self_elevated = orig
 
+    def test_startup_command_marks_autostart(self):
+        from misbaha.app import run_value_target, startup_command
+        cmd = startup_command()
+        self.assertTrue(cmd.endswith(" --autostart"))
+        self.assertTrue(run_value_target(cmd))                  # the program path is still found
+        self.assertNotIn("--autostart", run_value_target(cmd))
+
     def test_no_data_dir_link(self):
         import inspect
         from misbaha import app
         self.assertNotIn("--data-dir", inspect.getsource(app.MisbahaApp.restart_as_admin))
+
+
+class PositionTests(unittest.TestCase):
+    def test_pos_px_round_trip_and_validation(self):
+        with tempfile.TemporaryDirectory() as d:
+            p = os.path.join(d, "state.json")
+            st = State(p, background_save=False)
+            st.pos, st.pos_px = [10, 20], [2560, 96]
+            st.save()
+            st2 = State(p, background_save=False)
+            self.assertEqual(st2.pos_px, [2560, 96])
+            for bad in ([1.5, 2], [True, 3], "x", [1], None):
+                data = json.load(open(p, encoding="utf-8"))
+                data["pos_px"] = bad
+                json.dump(data, open(p, "w", encoding="utf-8"))
+                self.assertIsNone(State(p, background_save=False).pos_px)
+
+
+class StartupTests(unittest.TestCase):
+    def test_hook_attaches_after_start_not_during(self):
+        from PySide6.QtCore import QEventLoop, QTimer
+        from misbaha import app as appmod
+        a = appmod.MisbahaApp(QAPP)
+        try:
+            self.assertFalse(a._hook_on)                       # not attached while still starting
+            loop = QEventLoop()
+            QTimer.singleShot(appmod.HOOK_DELAY_MS + 300, loop.quit)
+            loop.exec()
+            self.assertTrue(a._hook_on)
+        finally:
+            a._on_quit()
+
+    def test_autostart_waits_longer(self):
+        from misbaha import app as appmod
+        self.assertGreaterEqual(appmod.AUTOSTART_HOOK_DELAY_MS, 10000)
+        a = appmod.MisbahaApp(QAPP, autostart=True)
+        try:
+            a._watchdog()                                      # the watchdog must not attach it early
+            self.assertFalse(a._hook_on)
+        finally:
+            a._on_quit()
 
 
 class AppTests(unittest.TestCase):
@@ -400,6 +449,39 @@ class AppTests(unittest.TestCase):
         self.assertTrue(a.a_update.isVisible())
         self.assertIn("9.9.9", a.a_update.text())
         a._update = None
+
+    def test_small_wobble_is_a_click_not_a_drag(self):
+        from PySide6.QtCore import QEvent, QPointF
+        from PySide6.QtGui import QMouseEvent
+        from misbaha.widget import DRAG_START
+        w = self.app.widget
+        w.show()
+        start = w.pos()
+        c = QPointF(w.mapToGlobal(w.rect().center()))
+
+        from misbaha import winapi
+        cur = [c]                       # on Windows the drag reads the real cursor: feed it the test's position
+        real_cursor = winapi.cursor_pos
+        winapi.cursor_pos = lambda: (round(cur[0].x()), round(cur[0].y())) if winapi.IS_WIN else None
+        self.addCleanup(setattr, winapi, "cursor_pos", real_cursor)
+
+        def ev(kind, pos, btn=Qt.LeftButton, btns=Qt.LeftButton):
+            cur[0] = pos
+            return QMouseEvent(kind, QPointF(w.mapFromGlobal(pos.toPoint())), pos, btn, btns, Qt.NoModifier)
+
+        w.mousePressEvent(ev(QEvent.MouseButtonPress, c))
+        w.mouseMoveEvent(ev(QEvent.MouseMove, c + QPointF(DRAG_START - 3, 1), Qt.NoButton))
+        w.mouseReleaseEvent(ev(QEvent.MouseButtonRelease, c + QPointF(DRAG_START - 3, 1), Qt.LeftButton, Qt.NoButton))
+        self.assertEqual(w.pos(), start)                       # a wobbly click does not move the widget
+        self.assertIsNone(w._drag)
+
+        w.mousePressEvent(ev(QEvent.MouseButtonPress, c))
+        w.mouseMoveEvent(ev(QEvent.MouseMove, c + QPointF(40, 30), Qt.NoButton))
+        w.mouseReleaseEvent(ev(QEvent.MouseButtonRelease, c + QPointF(40, 30), Qt.LeftButton, Qt.NoButton))
+        self.assertEqual(w.pos(), start + QPoint(40, 30))      # a real drag moves it exactly
+        self.assertEqual(self.app.state.pos, [w.x(), w.y()])
+        self.app.state.pos, self.app.state.pos_px = None, None
+        w.place()
 
     def test_next_prev_wrap(self):
         a, st = self.app, self.app.state

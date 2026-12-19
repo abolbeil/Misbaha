@@ -1,5 +1,5 @@
 """Misbaha - a hands-free, always-on-top dhikr counter for Windows."""
 
-__version__ = "1.0.3"
+__version__ = "1.0.4"
 APP_NAME = "Misbaha"
 APP_ID = "Misbaha.Dhikr.Counter"

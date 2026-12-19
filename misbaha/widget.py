@@ -13,6 +13,7 @@ from misbaha.i18n import APP_TITLE, fmt, is_rtl, num_dir, tr, ui_dir
 from misbaha.ui import get_theme, ui_font
 
 FRAME_MS = 33            # animation frame (~30 fps) - only runs while something is changing
+DRAG_START = 8           # px the mouse must travel with the button down before a click becomes a drag
 
 
 class CounterWidget(QWidget):
@@ -27,7 +28,9 @@ class CounterWidget(QWidget):
         self.setWindowTitle(tr(APP_TITLE))
         self.setAccessibleName("Misbaha")
         self.setLayoutDirection(ui_dir())
-        self._drag = None
+        self._drag = None         # offset cursor -> window corner while the left button is down
+        self._press = None        # where the left button went down (Qt coordinates)
+        self._press_px = None     # (cursor x, cursor y, window x, window y) in physical pixels (Windows)
         self._moved = False
         self._wheel = 0
         self._op_wheel = 0
@@ -83,7 +86,7 @@ class CounterWidget(QWidget):
             self.ct_timer.start(120)
         else:
             self.ct_timer.stop()
-        self.move(self._valid_pos(self.state.pos))
+        self.place()
         self.refresh_opacity(instant=True)
         self.update()
 
@@ -102,10 +105,35 @@ class CounterWidget(QWidget):
                 return p
         return self._default_pos()
 
+    def place(self):
+        """Put the widget at its saved spot, or at the default spot when that spot is on no screen now.
+
+        On Windows the exact physical-pixel position is used when there is one: Qt's scaled coordinates
+        round differently on monitors with different Windows scaling, which nudged the widget a little."""
+        if winapi.IS_WIN and self.state.pos_px:
+            hwnd = int(self.winId())
+            r = winapi.window_rect(hwnd)
+            if r:
+                x, y = self.state.pos_px
+                if winapi.in_work_area(x + (r[2] - r[0]) // 2, y + (r[3] - r[1]) // 2):
+                    if (r[0], r[1]) != (x, y):
+                        winapi.move_window(hwnd, x, y)
+                    return
+        p = self._valid_pos(self.state.pos)
+        if p != self.pos():
+            self.move(p)
+
     def reposition(self):
-        """Called when monitors change: bring the widget back if it ended up off-screen."""
-        if not self._on_screen(self.pos()):
-            self.move(self._valid_pos(self.state.pos))
+        """Called when monitors change (also when a second screen comes up late after Windows starts):
+        go back to the saved spot as soon as its screen is there, or come back on screen."""
+        if self._drag is not None:
+            return
+        self.place()
+
+    def remember_pos(self):
+        self.state.pos = [self.x(), self.y()]
+        r = winapi.window_rect(int(self.winId())) if winapi.IS_WIN else None
+        self.state.pos_px = [r[0], r[1]] if r else None
 
     # ------------------------------------------------------------------ overlay / click-through
     def _apply_click_through(self, enabled):
@@ -385,7 +413,13 @@ class CounterWidget(QWidget):
     def mousePressEvent(self, e):
         self.wake()
         if e.button() == Qt.LeftButton:
-            self._drag = e.globalPosition().toPoint() - self.frameGeometry().topLeft()
+            self._press = e.globalPosition().toPoint()
+            self._drag = self._press - self.frameGeometry().topLeft()
+            self._press_px = None
+            if winapi.IS_WIN:
+                c, r = winapi.cursor_pos(), winapi.window_rect(int(self.winId()))
+                if c and r:
+                    self._press_px = (c[0], c[1], r[0], r[1])
             self._moved = False
         elif e.button() == Qt.RightButton:
             self.app.show_menu(e.globalPosition().toPoint())
@@ -393,11 +427,17 @@ class CounterWidget(QWidget):
 
     def mouseMoveEvent(self, e):
         if self._drag is not None and e.buttons() & Qt.LeftButton:
-            np_ = e.globalPosition().toPoint() - self._drag
-            if not self._moved and (np_ - self.pos()).manhattanLength() > 4:
+            g = e.globalPosition().toPoint()
+            # a click is a click: only a clear movement from where the button went down starts a drag
+            if not self._moved and (g - self._press).manhattanLength() >= DRAG_START:
                 self._moved = True
             if self._moved:
-                self.move(np_)
+                c = winapi.cursor_pos() if self._press_px else None
+                if c:       # move in physical pixels: exact on every monitor, whatever its scaling
+                    cx, cy, wx, wy = self._press_px
+                    winapi.move_window(int(self.winId()), wx + c[0] - cx, wy + c[1] - cy)
+                else:
+                    self.move(g - self._drag)
         e.accept()
 
     def mouseReleaseEvent(self, e):
@@ -405,11 +445,12 @@ class CounterWidget(QWidget):
             if self._moved:
                 if not self._on_screen(self.pos()):
                     self.move(self._valid_pos(None))
-                self.state.pos = [self.x(), self.y()]
+                self.remember_pos()
                 self.app.schedule_save()
             elif self.state.settings.get("click_action") == "single":
                 self.app.do_action("inc")
             self._drag = None
+            self._press = self._press_px = None
             self.last_active = time.monotonic()
         e.accept()
 

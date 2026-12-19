@@ -2,6 +2,25 @@
 
 All notable changes to this project are documented here. Versions follow [Semantic Versioning](https://semver.org/).
 
+## [1.0.4] — 2026-12-19
+
+### Fixed
+- **The mouse froze or stuttered right after Windows started.** Every mouse event in Windows passes through
+  Misbaha's side-button capture, so attaching it while the PC (and Misbaha) were still busy starting could hold
+  the pointer up. Misbaha now attaches only after its window is up, and when started with Windows it lets
+  sign-in finish first (about 15 seconds). The start-with-Windows entry now carries `--autostart` for this;
+  it is updated automatically the next time Misbaha starts.
+- **The widget shifted a little when clicked.** A click turned into a drag after only 4 px of movement, and the
+  drag was calculated in Qt's scaled coordinates, which round differently on monitors with different Windows
+  scaling. Now a press only becomes a drag after a clear movement (8 px from where it went down), and on Windows
+  the widget is dragged and restored in exact physical pixels.
+- **Two monitors: the widget lost its place after a restart.** When the second screen came up late after sign-in,
+  the widget waited on the main screen - and closing Misbaha then saved that fallback spot as its position.
+  It now returns to its spot as soon as that screen appears, and the position is only saved when you drag it.
+
+### Added
+- Short hangs (3.5 s or more) are noted in `error.log`, to make any remaining stall easy to diagnose.
+
 ## [1.0.3] — 2026-12-07
 
 ### Fixed

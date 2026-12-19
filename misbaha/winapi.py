@@ -82,6 +82,8 @@ if IS_WIN:
                                     ctypes.POINTER(wintypes.DWORD))
     GetWindowRect = _sig(user32.GetWindowRect, wintypes.BOOL, wintypes.HWND, ctypes.POINTER(wintypes.RECT))
     MonitorFromWindow = _sig(user32.MonitorFromWindow, wintypes.HMONITOR, wintypes.HWND, wintypes.DWORD)
+    MonitorFromPoint = _sig(user32.MonitorFromPoint, wintypes.HMONITOR, wintypes.POINT, wintypes.DWORD)
+    GetCursorPos = _sig(user32.GetCursorPos, wintypes.BOOL, ctypes.POINTER(wintypes.POINT))
     GetMonitorInfoW = _sig(user32.GetMonitorInfoW, wintypes.BOOL, wintypes.HMONITOR,
                            ctypes.POINTER(MONITORINFO))
     GetClassNameW = _sig(user32.GetClassNameW, ctypes.c_int, wintypes.HWND, wintypes.LPWSTR, ctypes.c_int)
@@ -150,6 +152,63 @@ def is_topmost(hwnd):
         return bool(GetWindowLongPtrW(hwnd, GWL_EXSTYLE) & WS_EX_TOPMOST)
     except Exception:
         return True
+
+
+# Physical screen pixels. Misbaha is per-monitor DPI aware (Qt), so these are exact on every monitor,
+# whatever each one's Windows scaling is - unlike Qt's scaled coordinates, which round between screens.
+def cursor_pos():
+    """The mouse position in physical pixels, or None."""
+    if not IS_WIN:
+        return None
+    pt = wintypes.POINT()
+    try:
+        if GetCursorPos(ctypes.byref(pt)):
+            return pt.x, pt.y
+    except Exception as e:
+        _fail("GetCursorPos", e)
+    return None
+
+
+def window_rect(hwnd):
+    """(left, top, right, bottom) of a window in physical pixels, or None."""
+    if not IS_WIN or not hwnd:
+        return None
+    r = wintypes.RECT()
+    try:
+        if GetWindowRect(hwnd, ctypes.byref(r)):
+            return r.left, r.top, r.right, r.bottom
+    except Exception as e:
+        _fail("GetWindowRect", e)
+    return None
+
+
+def move_window(hwnd, x, y):
+    """Move a window to (x, y) physical pixels without resizing, activating or changing its z-order."""
+    if not IS_WIN or not hwnd:
+        return
+    try:
+        SetWindowPos(hwnd, 0, int(x), int(y), 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_NOOWNERZORDER)
+    except Exception as e:
+        _fail("SetWindowPos", e)
+
+
+def in_work_area(x, y):
+    """True when the physical point (x, y) is inside some monitor's work area (not under the taskbar)."""
+    if not IS_WIN:
+        return False
+    try:
+        mon = MonitorFromPoint(wintypes.POINT(int(x), int(y)), 0)     # MONITOR_DEFAULTTONULL
+        if not mon:
+            return False
+        mi = MONITORINFO()
+        mi.cbSize = ctypes.sizeof(MONITORINFO)
+        if not GetMonitorInfoW(mon, ctypes.byref(mi)):
+            return False
+        w = mi.rcWork
+        return w.left <= x < w.right and w.top <= y < w.bottom
+    except Exception as e:
+        _fail("MonitorFromPoint", e)
+        return False
 
 
 def set_overlay_style(hwnd, click_through):

@@ -28,6 +28,11 @@ WATCH_MS = 2000            # hook health / overlay check interval
 AWAY_SECONDS = 300         # no reminders when the user has been away this long
 UNDO_SECONDS = 30          # "Undo reset" stays in the menu this long
 FREEZE_SECONDS = 20        # GUI thread unresponsive this long -> stack dump in crash.log
+BUSY_SECONDS = 3.5         # a watchdog tick this late -> note the stall in error.log (rate-limited)
+HOOK_DELAY_MS = 400        # attach to the mouse once the event loop runs and the widget is up
+AUTOSTART_HOOK_DELAY_MS = 15000   # started with Windows: let sign-in finish first. Every mouse event in
+                                  # Windows passes through the hook, so attaching while the PC is still
+                                  # busy starting made the pointer stutter or freeze.
 
 
 class FreezeDetector:
@@ -60,8 +65,10 @@ class FreezeDetector:
 
 
 class MisbahaApp(QObject):
-    def __init__(self, qapp):
+    def __init__(self, qapp, autostart=False):
         super().__init__()
+        self._hook_on = False                   # the mouse hook is attached a moment after start
+        self._last_busy_log = 0.0
         self.qapp = qapp
         self.state = State()
         self.last_count_time = time.time()
@@ -120,7 +127,7 @@ class MisbahaApp(QObject):
         qapp.aboutToQuit.connect(self._on_quit)
         qapp.commitDataRequest.connect(lambda *a: self.state.save())
 
-        self.restart_hook(notify_ok=False)
+        QTimer.singleShot(AUTOSTART_HOOK_DELAY_MS if autostart else HOOK_DELAY_MS, self._first_hook_start)
         repair_startup()                         # drop entries pointing at deleted / other users' folders
         if self.state.settings.get("start_with_windows") and self.state.settings.get("welcome_done"):
             set_startup(True)                    # keep the registry path right if the program moved
@@ -131,7 +138,12 @@ class MisbahaApp(QObject):
         QTimer.singleShot(90 * 1000, self._maybe_check_update)
 
     # ------------------------------------------------------------------ input hook
+    def _first_hook_start(self):
+        if not self._hook_on:
+            self.restart_hook(notify_ok=False)
+
     def restart_hook(self, notify_ok=True):
+        self._hook_on = True
         ok = self.hook.start()
         errors = ([self.hook.error] if self.hook.error and winapi.IS_WIN else []) + self.hook.hotkey_errors
         if errors:
@@ -166,7 +178,8 @@ class MisbahaApp(QObject):
             log("resumed after %ds - reinstalling input capture" % int(gap))
             if self.state.check_new_day():
                 self.refresh()
-            self.hook.start()
+            if self._hook_on:
+                self.hook.start()
             self._last_events = self.hook.events
             self._last_cursor = QCursor.pos()
             return
@@ -176,7 +189,11 @@ class MisbahaApp(QObject):
             self.widget.ensure_overlay()
         self._fullscreen_check()
 
-        if not winapi.IS_WIN:
+        if gap > BUSY_SECONDS and time.monotonic() - self._last_busy_log > 600:
+            self._last_busy_log = time.monotonic()
+            log("Misbaha was busy for %.1fs (the PC may have been busy too)" % gap)
+
+        if not winapi.IS_WIN or not self._hook_on:
             return
         if not self.hook.alive():
             log("input thread not running - restarting")
@@ -653,8 +670,8 @@ class MisbahaApp(QObject):
     def _on_quit(self):
         self.watch.stop()
         self.freeze.stop()
-        if self.widget.isVisible():
-            self.state.pos = [self.widget.x(), self.widget.y()]
+        # The position is saved when the user drags the widget - not here: if a second screen came up late,
+        # the widget may be on a fallback spot right now, and saving that would lose the user's spot.
         self.hook.stop()
         self.state.close()
 
@@ -673,11 +690,12 @@ def launcher_script():
 
 
 def startup_command():
+    """The Run-key command line. --autostart tells Misbaha it was started by Windows sign-in."""
     if getattr(sys, "frozen", False):
-        return '"%s"' % sys.executable
+        return '"%s" --autostart' % sys.executable
     exe = sys.executable
     pyw = os.path.join(os.path.dirname(exe), "pythonw.exe")
-    return '"%s" "%s"' % (pyw if os.path.exists(pyw) else exe, launcher_script())
+    return '"%s" "%s" --autostart' % (pyw if os.path.exists(pyw) else exe, launcher_script())
 
 
 def startup_allowed():
@@ -779,7 +797,7 @@ def main(argv=None):
     qapp.setFont(ui_font(11))
     if not QSystemTrayIcon.isSystemTrayAvailable():
         log("system tray not available")
-    app = MisbahaApp(qapp)
+    app = MisbahaApp(qapp, autostart="--autostart" in argv)
     qapp.setLayoutDirection(ui_dir())
     qapp.setWindowIcon(make_icon(get_theme(app.state.settings)))
 

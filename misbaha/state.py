@@ -223,7 +223,8 @@ class State:
         self.counts = {}                         # id -> count for the current day
         self.history = {}                        # "YYYY-MM-DD" -> {id: n}
         self.day = today_str()
-        self.pos = None
+        self.pos = None                          # [x, y] in Qt's scaled coordinates
+        self.pos_px = None                       # [x, y] in physical pixels (Windows): exact on every monitor
         self.paused = False
         self.first_run = not os.path.exists(path)
         self._items = {}
@@ -334,6 +335,9 @@ class State:
         pos = d.get("pos")
         if isinstance(pos, list) and len(pos) == 2 and all(isinstance(v, (int, float)) for v in pos):
             self.pos = [int(pos[0]), int(pos[1])]
+        px = d.get("pos_px")
+        if isinstance(px, list) and len(px) == 2 and all(isinstance(v, int) and not isinstance(v, bool) for v in px):
+            self.pos_px = [px[0], px[1]]
         self.clean_wird()
 
     def _sanitize_settings(self):
@@ -371,7 +375,7 @@ class State:
     def snapshot(self):
         return json.dumps(dict(app="Misbaha", version=__version__, schema=SCHEMA, settings=self.settings,
                                custom=self.custom, wird=self.wird, index=self.index, counts=self.counts,
-                               history=self.history, day=self.day, pos=self.pos),
+                               history=self.history, day=self.day, pos=self.pos, pos_px=self.pos_px),
                           ensure_ascii=False, separators=(",", ":"))
 
     def save(self):
